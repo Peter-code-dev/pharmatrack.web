@@ -1,83 +1,380 @@
 <!DOCTYPE html>
-<html lang="fr">
+<html lang="fr" class="light">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>PharmaTrack Togo</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
-</head>
-<body class="bg-gray-50 font-sans">
-
-    <nav class="bg-green-600 p-4 text-white shadow-lg">
-        <div class="container mx-auto flex justify-between items-center">
-            <h1 class="text-2xl font-bold"><i class="fa-solid fa-rated-cross mr-2"></i>PharmaTrack</h1>
-            <span class="text-sm bg-green-700 px-3 py-1 rounded-full">Lomé, Togo</span>
-        </div>
-    </nav>
-
-    <div class="container mx-auto mt-10 px-4">
-        <div class="max-w-2xl mx-auto relative">
-            <input type="text" id="searchInput" placeholder="Chercher une pharmacie ou un quartier..." 
-                class="w-full p-4 pl-12 rounded-xl border-none shadow-md focus:ring-2 focus:ring-green-500 outline-none text-lg">
-            <i class="fa-solid fa-magnifying-glass absolute left-4 top-5 text-gray-400"></i>
-        </div>
-    </div>
-
-    <div class="container mx-auto mt-10 px-4">
-        <div id="pharmacyList" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            </div>
-    </div>
-
+    <title>PharmaTrack Togo | Pharmacies de Garde</title>
+    <meta name="description" content="Trouvez la pharmacie de garde la plus proche à Lomé, Togo.">
+    
+    <!-- 1. Configuration Tailwind DOIT être avant le CDN -->
     <script>
-       const API_URL = "https://unabetted-memorably-lukas.ngrok-free.dev/pharmacies";
-        async function fetchPharmacies(query = "") {
-            try {
-                const response = await fetch(`${API_URL}${query ? "?name=" + query : ""}`);
-                const data = await response.json();
-                displayPharmacies(data);
-            } catch (error) {
-                console.error("Erreur:", error);
+        tailwind = {
+            config: {
+                darkMode: 'class',
+                theme: {
+                    extend: {
+                        colors: {
+                            emerald: { 500: '#10b981', 600: '#059669', 700: '#047857' },
+                            darkbg: '#0f172a',
+                            darkcard: '#1e293b'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    
+    <!-- 2. Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- FontAwesome pour les icônes -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    
+    <style>
+        /* Styles personnalisés minimaux */
+        body { -webkit-tap-highlight-color: transparent; }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+        .fade-in { animation: fadeIn 0.5s ease-in-out; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+    </style>
+</head>
+
+<body class="bg-slate-50 dark:bg-darkbg font-sans antialiased text-slate-900 dark:text-slate-100 transition-colors duration-300 min-h-screen flex flex-col">
+
+    <!-- HEADER STICKY -->
+    <header class="bg-emerald-600 dark:bg-emerald-800 sticky top-0 z-50 shadow-lg">
+        <nav class="container mx-auto px-4 py-3 flex justify-between items-center text-white">
+            <div class="flex items-center gap-2">
+                <i class="fa-solid fa-briefcase-medical text-2xl"></i>
+                <h1 class="text-xl md:text-2xl font-bold tracking-tight">PharmaTrack <span class="font-light opacity-90">Togo</span></h1>
+            </div>
+            
+            <div class="flex items-center gap-3 md:gap-4">
+                <!-- Indicateur GPS -->
+                <button id="gpsBtn" class="hidden md:flex items-center gap-2 text-xs bg-black/20 hover:bg-black/30 px-3 py-1.5 rounded-full border border-white/20 transition-colors" title="Actualiser ma position">
+                    <i class="fa-solid fa-location-crosshairs text-emerald-300" id="gpsIcon"></i>
+                    <span id="gpsText">Localisation...</span>
+                </button>
+                
+                <!-- Bouton Dark Mode -->
+                <button id="themeToggle" class="p-2.5 rounded-full bg-black/10 hover:bg-black/20 transition-colors" aria-label="Changer de thème">
+                    <i class="fa-solid fa-moon text-lg w-5 h-5 flex items-center justify-center" id="themeIcon"></i>
+                </button>
+            </div>
+        </nav>
+    </header>
+
+    <!-- CONTENU PRINCIPAL -->
+    <main class="container mx-auto px-4 py-6 md:py-8 flex-grow">
+        
+        <!-- RECHERCHE & FILTRES -->
+        <section class="max-w-3xl mx-auto mb-8">
+            <!-- Barre de recherche -->
+            <div class="relative group mb-5 shadow-sm rounded-2xl">
+                <input type="text" id="searchInput" 
+                    placeholder="Pharmacie, quartier (ex: Agoè)..." 
+                    class="w-full p-4 md:p-5 pl-14 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-darkcard dark:text-white focus:ring-4 focus:ring-emerald-500/20 focus:border-emerald-500 outline-none text-base md:text-lg transition-all placeholder-slate-400">
+                <i class="fa-solid fa-magnifying-glass absolute left-5 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-emerald-500 text-lg transition-colors"></i>
+            </div>
+
+            <!-- Boutons de filtres -->
+            <div class="flex gap-2 md:gap-3 overflow-x-auto no-scrollbar pb-2" id="filterContainer">
+                <button data-filter="all" class="filter-btn active flex-shrink-0 px-5 py-2.5 rounded-full text-sm font-semibold bg-emerald-600 text-white shadow-md transition-all">
+                    Toutes
+                </button>
+                <button data-filter="garde" class="filter-btn flex-shrink-0 px-5 py-2.5 rounded-full text-sm font-semibold bg-white dark:bg-darkcard text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:border-emerald-500 transition-all">
+                    🌙 De Garde cette semaine
+                </button>
+                <button data-filter="proche" class="filter-btn flex-shrink-0 px-5 py-2.5 rounded-full text-sm font-semibold bg-white dark:bg-darkcard text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:border-emerald-500 transition-all">
+                    📍 Plus proches
+                </button>
+            </div>
+            
+            <div class="flex justify-between items-center mt-4">
+                <p id="resultCount" class="text-sm font-medium text-slate-500 dark:text-slate-400">Recherche des pharmacies...</p>
+                <p class="text-xs text-emerald-600 dark:text-emerald-400 font-semibold" id="weekIndicator"></p>
+            </div>
+        </section>
+
+        <!-- GRILLE DES PHARMACIES -->
+        <div id="pharmacyList" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5 md:gap-6">
+            <!-- Les cartes seront injectées ici par JavaScript -->
+        </div>
+    </main>
+
+    <!-- BOUTON D'URGENCE SAMU (FAB) -->
+    <a href="tel:119" class="fixed bottom-6 right-6 md:bottom-8 md:right-8 bg-red-600 hover:bg-red-700 text-white w-14 h-14 md:w-16 md:h-16 rounded-full flex items-center justify-center shadow-[0_4px_20px_rgba(220,38,38,0.5)] transition-transform hover:scale-105 z-50 group">
+        <i class="fa-solid fa-truck-medical text-2xl md:text-3xl"></i>
+    </a>
+
+    <!-- LE CERVEAU DE L'APPLICATION (JavaScript) -->
+    <script>
+        // ==========================================
+        // 1. GESTION DU MODE SOMBRE (DARK MODE)
+        // ==========================================
+        const themeToggleBtn = document.getElementById('themeToggle');
+        const themeIcon = document.getElementById('themeIcon');
+        const htmlElement = document.documentElement;
+
+        function updateThemeIcon() {
+            if (htmlElement.classList.contains('dark')) {
+                themeIcon.classList.replace('fa-moon', 'fa-sun');
+                themeIcon.classList.add('text-amber-400'); // Soleil jaune
+            } else {
+                themeIcon.classList.replace('fa-sun', 'fa-moon');
+                themeIcon.classList.remove('text-amber-400');
             }
         }
 
-        function displayPharmacies(pharmacies) {
-            const list = document.getElementById('pharmacyList');
-            list.innerHTML = '';
+        // Vérification au chargement
+        if (localStorage.theme === 'dark' || (!('theme' in localStorage) && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+            htmlElement.classList.add('dark');
+        } else {
+            htmlElement.classList.remove('dark');
+        }
+        updateThemeIcon();
+
+        // Clic sur le bouton
+        themeToggleBtn.addEventListener('click', () => {
+            htmlElement.classList.toggle('dark');
+            localStorage.theme = htmlElement.classList.contains('dark') ? 'dark' : 'light';
+            updateThemeIcon();
+        });
+
+        // ==========================================
+        // 2. BASE DE DONNÉES ET ALGORITHME DE GARDE
+        // ==========================================
+        
+        // Fonction pour obtenir le numéro de la semaine actuelle
+        function getWeekNumber(d) {
+            d = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+            d.setUTCDate(d.getUTCDate() + 4 - (d.getUTCDay()||7));
+            var yearStart = new Date(Date.UTC(d.getUTCFullYear(),0,1));
+            return Math.ceil(( ( (d - yearStart) / 86400000) + 1)/7);
+        }
+
+        const currentWeek = getWeekNumber(new Date());
+        document.getElementById('weekIndicator').innerText = `Semaine ${currentWeek}`;
+
+        // Base de données des pharmacies (Coordonnées GPS réelles ou approximatives de Lomé)
+        let pharmacies = [
+            { id: 1, nom: "Pharmacie de la Nation", quartier: "Dekon, Bvd du 13 Janvier", lat: 6.135, lng: 1.220, tel: "+22890000001", groupeGarde: 1 },
+            { id: 2, nom: "Pharmacie Agoè Nyivé", quartier: "Agoè Assiyéyé", lat: 6.242, lng: 1.198, tel: "+22890000002", groupeGarde: 2 },
+            { id: 3, nom: "Pharmacie de l'Aéroport", quartier: "Tokoin Aéroport", lat: 6.164, lng: 1.253, tel: "+22890000003", groupeGarde: 1 },
+            { id: 4, nom: "Pharmacie Adidogomé", quartier: "Adidogomé Douane", lat: 6.177, lng: 1.168, tel: "+22890000004", groupeGarde: 2 },
+            { id: 5, nom: "Pharmacie du Rond Point", quartier: "Zone Portuaire", lat: 6.128, lng: 1.224, tel: "+22890000005", groupeGarde: 1 },
+            { id: 6, nom: "Pharmacie Campus", quartier: "Université de Lomé", lat: 6.180, lng: 1.215, tel: "+22890000006", groupeGarde: 2 },
+            { id: 7, nom: "Pharmacie Baguida", quartier: "Baguida Centre", lat: 6.145, lng: 1.300, tel: "+22890000007", groupeGarde: 1 },
+            { id: 8, nom: "Pharmacie d'Amoutiévé", quartier: "Amoutiévé", lat: 6.130, lng: 1.210, tel: "+22890000008", groupeGarde: 2 }
+        ];
+
+        // L'INTELLIGENCE : Met à jour "estDeGarde" selon la semaine
+        // Si la semaine est paire, le groupe 1 est de garde. Si impaire, groupe 2.
+        pharmacies = pharmacies.map(p => {
+            p.estDeGarde = (currentWeek % 2 === 0 && p.groupeGarde === 1) || (currentWeek % 2 !== 0 && p.groupeGarde === 2);
+            p.distanceCalc = null; // Sera rempli par le GPS
+            return p;
+        });
+
+        // ==========================================
+        // 3. GÉOLOCALISATION ET CALCUL DE DISTANCE
+        // ==========================================
+        let userLocation = null;
+
+        // Formule de Haversine pour calculer la distance en km entre 2 points GPS
+        function calculateDistance(lat1, lon1, lat2, lon2) {
+            const R = 6371; // Rayon de la Terre en km
+            const dLat = (lat2 - lat1) * Math.PI / 180;
+            const dLon = (lon2 - lon1) * Math.PI / 180;
+            const a = Math.sin(dLat/2) * Math.sin(dLat/2) +
+                      Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+                      Math.sin(dLon/2) * Math.sin(dLon/2);
+            const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+            return (R * c).toFixed(1); // Retourne en km avec 1 décimale
+        }
+
+        function requestLocation() {
+            const gpsText = document.getElementById('gpsText');
+            const gpsIcon = document.getElementById('gpsIcon');
             
-            pharmacies.forEach(pharma => {
-                const card = `
-                    <div class="bg-white p-6 rounded-2xl shadow-sm hover:shadow-xl transition-shadow border-t-4 ${pharma.is_open_24h ? 'border-green-500' : 'border-gray-300'}">
-                        <div class="flex justify-between items-start">
-                            <h3 class="text-xl font-bold text-gray-800">${pharma.name}</h3>
-                            ${pharma.is_open_24h ? '<span class="text-xs bg-green-100 text-green-600 px-2 py-1 rounded">24h/24</span>' : ''}
+            if (navigator.geolocation) {
+                gpsText.innerText = "Recherche GPS...";
+                navigator.geolocation.getCurrentPosition(
+                    (position) => {
+                        userLocation = { lat: position.coords.latitude, lng: position.coords.longitude };
+                        gpsText.innerText = "Position trouvée";
+                        gpsIcon.classList.replace('fa-location-crosshairs', 'fa-location-dot');
+                        
+                        // Mettre à jour les distances pour chaque pharmacie
+                        pharmacies.forEach(p => {
+                            p.distanceCalc = calculateDistance(userLocation.lat, userLocation.lng, p.lat, p.lng);
+                        });
+                        
+                        // Rafraîchir l'affichage
+                        applyFilters();
+                    },
+                    (error) => {
+                        gpsText.innerText = "Lomé (GPS refusé)";
+                        console.log("Erreur GPS:", error);
+                    },
+                    { enableHighAccuracy: true }
+                );
+            } else {
+                gpsText.innerText = "GPS non supporté";
+            }
+        }
+
+        // ==========================================
+        // 4. MOTEUR DE RECHERCHE ET D'AFFICHAGE
+        // ==========================================
+        const pharmacyListContainer = document.getElementById('pharmacyList');
+        const searchInput = document.getElementById('searchInput');
+        const filterBtns = document.querySelectorAll('.filter-btn');
+        let currentFilter = 'all';
+        let searchQuery = '';
+
+        function renderPharmacies(data) {
+            pharmacyListContainer.innerHTML = '';
+            document.getElementById('resultCount').innerText = `${data.length} pharmacie(s) trouvée(s)`;
+
+            if(data.length === 0) {
+                pharmacyListContainer.innerHTML = `
+                    <div class="col-span-full text-center py-12 bg-white dark:bg-darkcard rounded-2xl border border-dashed border-slate-300 dark:border-slate-700">
+                        <i class="fa-solid fa-box-open text-4xl text-slate-300 dark:text-slate-600 mb-3"></i>
+                        <p class="text-slate-500 dark:text-slate-400 font-medium">Aucune pharmacie ne correspond à votre recherche.</p>
+                    </div>`;
+                return;
+            }
+
+            data.forEach((pharmacy, index) => {
+                const gardeBadge = pharmacy.estDeGarde 
+                    ? `<div class="absolute top-0 right-0 bg-amber-500 text-white text-xs font-bold px-3 py-1 rounded-bl-xl shadow-sm z-10">
+                        <i class="fa-solid fa-moon mr-1"></i> DE GARDE
+                       </div>` 
+                    : '';
+
+                // Indicateur de distance (seulement si le GPS a marché)
+                let distanceDisplay = '';
+                if (pharmacy.distanceCalc !== null) {
+                    distanceDisplay = `
+                        <span class="flex items-center gap-1 text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 px-2.5 py-1.5 rounded-lg text-xs font-semibold">
+                            <i class="fa-solid fa-person-walking"></i> à ${pharmacy.distanceCalc} km
+                        </span>`;
+                }
+
+                // Génération de l'URL Google Maps avec le GPS si on l'a
+                const mapsLink = userLocation 
+                    ? `https://www.google.com/maps/dir/?api=1&origin=${userLocation.lat},${userLocation.lng}&destination=${pharmacy.lat},${pharmacy.lng}`
+                    : `https://www.google.com/maps/dir/?api=1&destination=${pharmacy.lat},${pharmacy.lng}`;
+
+                // Animation progressive via 'style' pour le delay d'apparition
+                const cardHtml = `
+                    <article class="fade-in bg-white dark:bg-darkcard rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 p-5 hover:shadow-lg transition-all relative overflow-hidden group flex flex-col justify-between" style="animation-delay: ${index * 0.05}s">
+                        ${gardeBadge}
+                        <div class="mb-4 pr-20">
+                            <h2 class="text-xl md:text-2xl font-bold text-slate-800 dark:text-white mb-1 tracking-tight">${pharmacy.nom}</h2>
+                            <p class="text-sm md:text-base text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
+                                <i class="fa-solid fa-location-dot text-emerald-500"></i> ${pharmacy.quartier}
+                            </p>
                         </div>
-                        <p class="text-gray-500 mt-2"><i class="fa-solid fa-location-dot mr-2"></i>${pharma.quarter}</p>
-                        <div class="mt-4 p-3 bg-gray-50 rounded-lg text-sm text-gray-600 italic">
-                            ${pharma.medicine_stock.split('|')[0]}
+                        <div class="flex items-center gap-4 mb-6 text-sm">
+                            <span class="flex items-center gap-1 text-emerald-600 dark:text-emerald-400 font-semibold bg-emerald-50 dark:bg-emerald-900/40 px-2.5 py-1.5 rounded-lg border border-emerald-100 dark:border-emerald-800/50">
+                                <i class="fa-solid fa-door-open"></i> Ouvert
+                            </span>
+                            ${distanceDisplay}
                         </div>
-                        <div class="mt-6 flex gap-4">
-                            <button class="flex-1 bg-green-600 text-white py-2 rounded-lg hover:bg-green-700">
-                                <i class="fa-solid fa-phone mr-2"></i>Appeler
-                            </button>
-                            <button onclick="window.open('https://www.google.com/maps/search/?api=1&query=${pharma.medicine_stock.split('GPS:')[1]}')" 
-                                class="flex-1 bg-orange-500 text-white py-2 rounded-lg hover:bg-orange-600">
-                                <i class="fa-solid fa-route mr-2"></i>Itinéraire
-                            </button>
+                        <div class="grid grid-cols-2 gap-3 mt-auto">
+                            <a href="tel:${pharmacy.tel}" class="flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white py-3 rounded-xl font-medium transition-colors shadow-sm shadow-emerald-500/20 active:scale-95">
+                                <i class="fa-solid fa-phone-volume w-4 h-4"></i>
+                                <span class="hidden sm:inline">Appeler</span>
+                            </a>
+                            <a href="${mapsLink}" target="_blank" class="flex items-center justify-center gap-2 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-white py-3 rounded-xl font-medium transition-colors border border-slate-200 dark:border-slate-700 active:scale-95">
+                                <i class="fa-solid fa-route text-blue-500 dark:text-blue-400 w-4 h-4"></i>
+                                <span class="hidden sm:inline">Y aller</span>
+                            </a>
                         </div>
-                    </div>
+                    </article>
                 `;
-                list.innerHTML += card;
+                pharmacyListContainer.innerHTML += cardHtml;
             });
         }
 
-        // Écouteur pour la recherche en temps réel
-        document.getElementById('searchInput').addEventListener('input', (e) => {
-            fetchPharmacies(e.target.value);
+        // ==========================================
+        // 5. FONCTIONS DE FILTRAGE
+        // ==========================================
+        function applyFilters() {
+            let filteredData = pharmacies.filter(p => {
+                // Filtre par recherche texte
+                const matchSearch = p.nom.toLowerCase().includes(searchQuery.toLowerCase()) || 
+                                    p.quartier.toLowerCase().includes(searchQuery.toLowerCase());
+                
+                // Filtre par bouton
+                let matchBtn = true;
+                if (currentFilter === 'garde') matchBtn = p.estDeGarde;
+                if (currentFilter === 'proche' && userLocation) {
+                    // Trier se fait après le filtrage
+                }
+
+                return matchSearch && matchBtn;
+            });
+
+            // Si le filtre "proche" est actif, trier le tableau par distance (du plus petit au plus grand)
+            if (currentFilter === 'proche' && userLocation) {
+                filteredData.sort((a, b) => parseFloat(a.distanceCalc) - parseFloat(b.distanceCalc));
+            }
+
+            renderPharmacies(filteredData);
+        }
+
+        // Écouteurs de la barre de recherche
+        searchInput.addEventListener('input', (e) => {
+            searchQuery = e.target.value;
+            applyFilters();
         });
 
-        // Chargement initial
-        fetchPharmacies();
+        // Écouteurs des boutons de filtres rapides
+        filterBtns.forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                const target = e.target.closest('button');
+                const filter = target.getAttribute('data-filter');
+
+                // Empêcher d'utiliser "proche" si on n'a pas la position GPS
+                if (filter === 'proche' && !userLocation) {
+                    alert("Pour voir les plus proches, veuillez autoriser l'accès à votre position GPS.");
+                    requestLocation();
+                    return;
+                }
+
+                // Gérer le style actif (vert)
+                filterBtns.forEach(b => {
+                    b.classList.remove('bg-emerald-600', 'text-white', 'active');
+                    b.classList.add('bg-white', 'dark:bg-darkcard', 'text-slate-700', 'dark:text-slate-300');
+                });
+                target.classList.remove('bg-white', 'dark:bg-darkcard', 'text-slate-700', 'dark:text-slate-300');
+                target.classList.add('bg-emerald-600', 'text-white', 'active');
+
+                // Appliquer le filtre
+                currentFilter = filter;
+                applyFilters();
+            });
+        });
+
+        // ==========================================
+        // 6. INITIALISATION AU DÉMARRAGE
+        // ==========================================
+        // Demander le GPS en cliquant sur l'indicateur
+        const gpsBtn = document.getElementById('gpsBtn');
+        if(gpsBtn) {
+            gpsBtn.addEventListener('click', requestLocation);
+        }
+
+        // Afficher tout (simuler un délai de chargement pour l'expérience utilisateur)
+        setTimeout(() => {
+            requestLocation(); // Demande le GPS d'emblée
+            applyFilters();
+        }, 500);
+
     </script>
 </body>
 </html>
